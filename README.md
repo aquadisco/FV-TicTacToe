@@ -11,8 +11,8 @@ The game engine (`ttt-engine`) is extracted directly from safe Rust into pure fu
 | **Verified Core** | `ttt-engine/` (`#![forbid(unsafe_code)]`, zero deps, zero I/O) | 100% extracted to Lean 4 via `cargo hax into lean` |
 | **External Assumptions** | `proofs/lean/TttEngine/Assumptions/FunsExternal.lean` | **Empty** (0 unmodeled functions) |
 | **Specification** | `proofs/lean/TttEngine/Verification/Spec.lean` | Human-auditable contracts referencing `ttt_engine.*` directly |
-| **Proofs** | `proofs/lean/TttEngine/Verification/Proofs.lean` | 21 kernel-checked theorems, zero `sorry`, zero `native_decide` |
-| **Audit** | `proofs/lean/TttEngine/Verification/Audit.lean` | 6 non-vacuity witnesses + `#print axioms` on every theorem |
+| **Proofs** | `proofs/lean/TttEngine/Verification/Proofs.lean` | 23 kernel-checked theorems, zero `sorry`, zero `native_decide` |
+| **Audit** | `proofs/lean/TttEngine/Verification/Audit.lean` | 7 non-vacuity witnesses + `#print axioms` on every theorem |
 | **Unverified Shell** | `ttt-cli/` | Thin terminal UI (explicitly outside the verified core) |
 
 ## What Lean 4 Proves (Directly on Extracted `ttt_engine.*`)
@@ -21,6 +21,7 @@ The game engine (`ttt-engine`) is extracted directly from safe Rust into pure fu
    - `get_cell_no_panic`, `set_cell_no_panic`, `has_won_no_panic`, `winner_no_panic`, `board_status_no_panic`, `make_move_no_panic`, `choose_ai_move_no_panic`
 2. **Move integrity:**
    - `make_move_out_of_bounds`, `make_move_occupied`, `make_move_game_over`, `make_move_valid_updates_only_target_and_flips_turn`
+   - Completeness: `make_move_accepts_legal` (every legal move on an in-progress game is accepted) and `make_move_err_cases` (every error is justified by exactly its named condition)
 3. **Reachable-game invariants:**
    - `reachable_counts_invariant` (`#X == #O` on X's turn, `#X == #O + 1` on O's turn)
    - `reachable_no_double_winner`

@@ -70,6 +70,16 @@ example :
   rw [choose_ai_move_refines]
   rfl
 
+/-- Witness 7: The hypotheses of `make_move_accepts_legal` are satisfiable
+    (fresh game, cell 4 empty), so the completeness theorem is not vacuous. -/
+example :
+    ttt_engine.status newGame = ok .InProgress ∧
+    ttt_engine.get_cell newGame.board 4#u8 = ok (.Some .Empty) ∧
+    ∃ g', ttt_engine.make_move newGame 4#u8 = ok (.Ok g') := by
+  refine ⟨by rw [status_refines]; rfl, by rw [get_cell_refines]; rfl, ?_⟩
+  exact make_move_accepts_legal newGame 4#u8
+    (by rw [status_refines]; rfl) (by rw [get_cell_refines]; rfl)
+
 -- ============================================================================
 -- Axiom audit for every top-level theorem
 -- ============================================================================
@@ -86,6 +96,8 @@ example :
 #print axioms TttProofs.make_move_occupied
 #print axioms TttProofs.make_move_game_over
 #print axioms TttProofs.make_move_valid_updates_only_target_and_flips_turn
+#print axioms TttProofs.make_move_accepts_legal
+#print axioms TttProofs.make_move_err_cases
 
 #print axioms TttProofs.reachable_counts_invariant
 #print axioms TttProofs.reachable_no_double_winner

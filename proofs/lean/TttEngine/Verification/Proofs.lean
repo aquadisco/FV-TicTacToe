@@ -729,6 +729,89 @@ theorem make_move_valid_updates_only_target_and_flips_turn
               | _ + 9 => simp [getCell]
             | _ + 9 => omega
 
+-- ----------------------------------------------------------------------------
+-- Move completeness: legal moves are accepted, and every rejection is justified
+-- ----------------------------------------------------------------------------
+
+private theorem getCell_lt_of_some {b : Board} {n : Nat} {c : Cell}
+    (h : getCell b n = some c) : n < 9 := by
+  match n with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => omega
+  | _ + 9 => simp [getCell] at h
+
+private theorem ge9_of_getCell_none {b : Board} {n : Nat}
+    (h : getCell b n = none) : n ≥ 9 := by
+  match n with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => simp [getCell] at h
+  | _ + 9 => omega
+
+private theorem setCell_some_of_lt (b : Board) {n : Nat} (c : Cell) (h : n < 9) :
+    ∃ nb, setCell b n c = some nb := by
+  match n with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => exact ⟨_, rfl⟩
+  | _ + 9 => omega
+
+/-- Completeness: on an in-progress game, a move to an empty cell is always accepted.
+    (Combined with `make_move_valid_updates_only_target_and_flips_turn`, the resulting
+    state places the mover's mark at `pos`, leaves every other cell unchanged, and
+    flips the turn.) -/
+theorem make_move_accepts_legal (g : GameState) (pos : U8)
+    (hprog : ttt_engine.status g = ok .InProgress)
+    (hemp : ttt_engine.get_cell g.board pos = ok (.Some .Empty)) :
+    ∃ g', ttt_engine.make_move g pos = ok (.Ok g') := by
+  rw [status_refines] at hprog
+  rw [get_cell_refines] at hemp
+  have hs : boardStatus g.board = .InProgress := RustM.ok_injective hprog
+  have hg : getCell g.board pos.val = some .Empty := by
+    cases h : getCell g.board pos.val with
+    | none => simp [h, toCoreOpt] at hemp
+    | some c => simp [h, toCoreOpt] at hemp; exact congrArg some hemp
+  obtain ⟨nb, hset⟩ :=
+    setCell_some_of_lt g.board (.Occupied g.turn) (getCell_lt_of_some hg)
+  refine ⟨{ board := nb, turn := otherPlayer g.turn }, ?_⟩
+  rw [make_move_refines]
+  simp [makeMove, hs, hg, hset, toCoreRes]
+
+/-- Soundness of rejection: every error returned by `make_move` is justified by
+    exactly the condition its name describes. No legal move is ever rejected. -/
+theorem make_move_err_cases (g : GameState) (pos : U8) (e : MoveError)
+    (h : ttt_engine.make_move g pos = ok (.Err e)) :
+    (e = .GameAlreadyOver ∧ ttt_engine.status g ≠ ok .InProgress) ∨
+    (e = .OutOfBounds ∧ ttt_engine.status g = ok .InProgress ∧ pos.val ≥ 9) ∨
+    (e = .CellOccupied ∧ ttt_engine.status g = ok .InProgress ∧
+      ∃ owner, ttt_engine.get_cell g.board pos = ok (.Some (.Occupied owner))) := by
+  rw [make_move_refines] at h
+  have h' : makeMove g pos.val = .error e := by
+    cases hmm : makeMove g pos.val with
+    | ok _ => simp [hmm, toCoreRes] at h
+    | error e' => simp [hmm, toCoreRes] at h; exact congrArg Except.error h
+  simp only [status_refines, get_cell_refines]
+  unfold TttSpec.status
+  unfold makeMove at h'
+  cases hs : boardStatus g.board with
+  | Won p =>
+    simp [hs] at h'; subst h'
+    left; exact ⟨rfl, by simp⟩
+  | Draw =>
+    simp [hs] at h'; subst h'
+    left; exact ⟨rfl, by simp⟩
+  | InProgress =>
+    simp [hs] at h'
+    cases hg : getCell g.board pos.val with
+    | none =>
+      simp [hg] at h'; subst h'
+      right; left; exact ⟨rfl, rfl, ge9_of_getCell_none hg⟩
+    | some c =>
+      cases c with
+      | Occupied o =>
+        simp [hg] at h'; subst h'
+        right; right; exact ⟨rfl, rfl, o, rfl⟩
+      | Empty =>
+        simp [hg] at h'
+        obtain ⟨nb, hnb⟩ :=
+          setCell_some_of_lt g.board (.Occupied g.turn) (getCell_lt_of_some hg)
+        simp [hnb] at h'
+
 -- ============================================================================
 -- Theorem 3: Reachable-game invariants
 -- ============================================================================
